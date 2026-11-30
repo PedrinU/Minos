@@ -34,7 +34,13 @@ cp "$REPO/packaging/minos.ico" "$OUT/minos.ico"
 jq '.main_window.title = "Minos"
     | .main_window.icon = "minos.ico"
     | .main_window.default_size = [1280, 800]
-    | .main_window.start_maximized = true' "$OUT/settings.json" > "$OUT/settings.tmp"
+    | .main_window.start_maximized = true
+    | .debugging.show_console = false
+    | .debugging.subprocess_show_console = false
+    | .debugging.log_level = "ERROR"
+    | .debugging.log_file = ""
+    | .chrome.context_menu.view_source = false
+    | .chrome.context_menu.devtools = false' "$OUT/settings.json" > "$OUT/settings.tmp"
 mv "$OUT/settings.tmp" "$OUT/settings.json"
 echo "settings.json:"; cat "$OUT/settings.json"
 
@@ -53,6 +59,15 @@ for ext in pdo_sqlite sqlite3 mbstring; do
     echo "aviso: php_${ext}.dll não existe (pode estar embutida no PHP)"
   fi
 done
+# Desativa extensões listadas no php.ini cujas DLLs não vêm no pacote (evita avisos na inicialização)
+while IFS= read -r linha; do
+  dll=$(sed -E 's/^\s*extension\s*=\s*"?([^"]+)"?\s*$/\1/' <<<"$linha" | tr -d '\r')
+  [[ "$dll" == *.dll ]] || dll="php_${dll}.dll"
+  if [[ ! -f "$OUT/php/ext/$dll" ]]; then
+    sed -i "s|^${linha}\$|;${linha}  ; desativada: DLL ausente|" "$INI"
+    echo "extensão desativada (DLL ausente): $dll"
+  fi
+done < <(grep -E '^\s*extension\s*=' "$INI" | tr -d '\r')
 grep -nE '^\s*(extension|extension_dir)\s*=' "$INI" || true
 
 cat > "$OUT/LEIA-ME.txt" <<'EOF'

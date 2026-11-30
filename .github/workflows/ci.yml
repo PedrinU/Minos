@@ -101,12 +101,15 @@ jobs:
           PHPEXE="$OUT/php/php.exe"
           if [[ ! -f "$PHPEXE" ]]; then echo "php.exe não incluído no PHP Desktop; pulando"; ls "$OUT/php"; exit 0; fi
           cd "$OUT/php"
-          ./php.exe -c php.ini -m
+          ./php.exe -c php.ini -m 2>&1 | tee "$RUNNER_TEMP/mods.txt"
+          if grep -q 'Warning' "$RUNNER_TEMP/mods.txt"; then echo '::error::PHP empacotado com avisos na inicialização'; exit 1; fi
+          grep -q '^pdo_sqlite' "$RUNNER_TEMP/mods.txt" || { echo '::error::pdo_sqlite ausente'; exit 1; }
           ./php.exe -c php.ini -d display_errors=1 -d html_errors=0 -S 127.0.0.1:8000 -t "$OUT/www" > "$RUNNER_TEMP/srv.log" 2>&1 &
           SRV=$!
           sleep 3
           cd "$GITHUB_WORKSPACE"
-          bash tests/smoke.sh
+          bash tests/smoke.sh | tee "$RUNNER_TEMP/smoke.txt"
+          echo "::notice title=Teste com o PHP empacotado::$(tail -1 "$RUNNER_TEMP/smoke.txt")"
           kill $SRV || true; taskkill //F //IM php.exe || true
           sleep 1
           rm -f "$OUT/www/data/"*.db*
