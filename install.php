@@ -40,14 +40,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pdo->exec($stmt);
             }
 
-            $st = $pdo->prepare('INSERT INTO usuarios (nome, email, senha_hash, perfil, setor) VALUES (?, ?, ?, ?, ?)');
-            $st->execute([$nome, $email, password_hash($senha, PASSWORD_DEFAULT), 'admin', 'Administração']);
-            $adminId = (int) $pdo->lastInsertId();
-            $_SESSION['uid'] = $adminId;
-
-            if ($demo) {
-                carregar_demo($pdo, $adminId);
+            $pdo->beginTransaction();
+            try {
+                $st = $pdo->prepare('INSERT INTO usuarios (nome, email, senha_hash, perfil, setor) VALUES (?, ?, ?, ?, ?)');
+                $st->execute([$nome, $email, password_hash($senha, PASSWORD_DEFAULT), 'admin', 'Administração']);
+                $adminId = (int) $pdo->lastInsertId();
+                if ($demo) {
+                    carregar_demo($pdo, $adminId);
+                }
+                $pdo->commit();
+            } catch (Throwable $ex) {
+                $pdo->rollBack();
+                throw $ex;
             }
+            $_SESSION['uid'] = $adminId;
 
             session_regenerate_id(true);
             flash('success', 'Minos instalado com sucesso! Bem-vindo(a), ' . $nome . '.');

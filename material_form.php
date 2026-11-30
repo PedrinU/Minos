@@ -62,6 +62,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pdo->beginTransaction();
         try {
             if ($id) {
+                // relê o estoque com trava para não sobrescrever retiradas/devoluções concorrentes
+                $lk = $pdo->prepare('SELECT quantidade_total, quantidade_disponivel FROM materiais WHERE id = ? FOR UPDATE');
+                $lk->execute([$id]);
+                $travado = $lk->fetch();
+                $material['quantidade_total'] = $travado['quantidade_total'];
+                $emprestado = (int) $travado['quantidade_total'] - (int) $travado['quantidade_disponivel'];
+                if ($qtdTotal < $emprestado) {
+                    throw new RuntimeException("A quantidade total não pode ser menor que as $emprestado unidade(s) emprestada(s) no momento.");
+                }
                 $pdo->prepare('UPDATE materiais SET codigo = ?, nome = ?, descricao = ?, categoria = ?, localizacao = ? WHERE id = ?')
                     ->execute([$novo['codigo'], $novo['nome'], $novo['descricao'] ?: null, $novo['categoria'] ?: null, $novo['localizacao'] ?: null, $id]);
                 $diff = $qtdTotal - (int) $material['quantidade_total'];
@@ -88,7 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect('material_ver.php?id=' . $id);
         } catch (Throwable $ex) {
             $pdo->rollBack();
-            $erros[] = 'Erro ao salvar: ' . $ex->getMessage();
+            $erros[] = $ex instanceof RuntimeException ? $ex->getMessage() : 'Erro ao salvar: ' . $ex->getMessage();
         }
     }
     $material = array_merge($material, $novo, ['quantidade_total' => $qtdTotal === false ? post('quantidade_total') : $qtdTotal]);

@@ -68,6 +68,6 @@ $menu = [
             <div class="topbar-actions"><?= $acoesTopo ?? '' ?></div>
         </header>
         <main class="content">
-            <?php foreach (pegar_flashes() as [$tipo, $msg]): ?>
-                <div class="alert alert-<?= e($tipo) ?>"><?= e($msg) ?></div>
+            <?php foreach (pegar_flashes() as [$__flashTipo, $__flashMsg]): ?>
+                <div class="alert alert-<?= e($__flashTipo) ?>"><?= e($__flashMsg) ?></div>
             <?php endforeach; ?>
