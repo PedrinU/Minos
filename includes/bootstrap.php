@@ -68,9 +68,35 @@ function db_servidor(): PDO
     return $pdo;
 }
 
+function db_driver(): string
+{
+    return config('db_driver') === 'sqlite' ? 'sqlite' : 'mysql';
+}
+
 function db(): PDO
 {
     static $pdo = null;
+    if ($pdo === null && db_driver() === 'sqlite') {
+        $caminho = (string) config('sqlite_path');
+        if (!is_dir(dirname($caminho))) {
+            mkdir(dirname($caminho), 0775, true);
+        }
+        $pdo = new PDO('sqlite:' . $caminho, null, null, pdo_opcoes());
+        $pdo->setAttribute(PDO::ATTR_TIMEOUT, 10);
+        $pdo->exec('PRAGMA foreign_keys = ON');
+        // funções equivalentes às do MySQL usadas nas consultas
+        $funcoes = [
+            'NOW'     => static fn() => date('Y-m-d H:i:s'),
+            'CURDATE' => static fn() => date('Y-m-d'),
+        ];
+        foreach ($funcoes as $nome => $fn) {
+            if (method_exists($pdo, 'createFunction')) {
+                $pdo->createFunction($nome, $fn, 0);
+            } else {
+                $pdo->sqliteCreateFunction($nome, $fn, 0);
+            }
+        }
+    }
     if ($pdo === null) {
         $dsn = sprintf(
             'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
@@ -80,6 +106,38 @@ function db(): PDO
         $pdo->exec("SET time_zone = '-03:00'");
     }
     return $pdo;
+}
+
+/* Fragmentos de SQL que diferem entre MySQL e SQLite */
+
+/** Diferença ($fim - $inicio) em horas. */
+function sql_horas(string $inicio, string $fim): string
+{
+    return db_driver() === 'sqlite'
+        ? "((julianday($fim) - julianday($inicio)) * 24)"
+        : "TIMESTAMPDIFF(HOUR, $inicio, $fim)";
+}
+
+/** Diferença ($fim - $inicio) em minutos. */
+function sql_minutos(string $inicio, string $fim): string
+{
+    return db_driver() === 'sqlite'
+        ? "((julianday($fim) - julianday($inicio)) * 1440)"
+        : "TIMESTAMPDIFF(MINUTE, $inicio, $fim)";
+}
+
+/** Diferença ($fim - $inicio) em dias, para colunas DATE. */
+function sql_dias(string $inicio, string $fim): string
+{
+    return db_driver() === 'sqlite'
+        ? "(julianday($fim) - julianday($inicio))"
+        : "DATEDIFF($fim, $inicio)";
+}
+
+/** Trava de linha dentro de transação (o SQLite já trava o banco inteiro na escrita). */
+function sql_lock(): string
+{
+    return db_driver() === 'sqlite' ? '' : ' FOR UPDATE';
 }
 
 function db_instalado(): bool

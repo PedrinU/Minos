@@ -33,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $pdo->beginTransaction();
     try {
         // trava a linha para evitar ações concorrentes
-        $st = $pdo->prepare('SELECT status, quantidade, material_id FROM emprestimos WHERE id = ? FOR UPDATE');
+        $st = $pdo->prepare('SELECT status, quantidade, material_id FROM emprestimos WHERE id = ?' . sql_lock());
         $st->execute([$id]);
         $atual = $st->fetch();
         $mid = (int) $atual['material_id'];

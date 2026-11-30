@@ -5,3 +5,8 @@
 Thumbs.db
 .idea/
 .vscode/
+
+# Banco SQLite local (versão desktop)
+data/*.db
+data/*.db-*
+data/.desktop

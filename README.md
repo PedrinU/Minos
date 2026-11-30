@@ -44,7 +44,16 @@ quando devolve, o que está atrasado, o que foi perdido e se o estoque físico b
 | Gestor | Ver tudo (painel, empréstimos, histórico, relatórios) e solicitar materiais |
 | Funcionário | Consultar materiais, solicitar e acompanhar os próprios empréstimos |
 
-## Como rodar
+## Baixar para Windows (executável)
+
+Vá em **[Releases](https://github.com/PedrinU/Minos/releases/latest)**, baixe `Minos-Windows.zip`,
+extraia e dê dois cliques em **Minos.exe**. Não precisa instalar PHP, MySQL nem XAMPP: o executável
+usa um banco SQLite local (`www/data/minos.db`). Ideal para um computador só; para vários usuários em rede, use a versão web abaixo.
+
+O executável é gerado automaticamente pelo GitHub Actions (com [PHP Desktop](https://github.com/cztomczak/phpdesktop))
+sempre que uma tag `v*` é publicada, depois de passar pelos testes automáticos.
+
+## Como rodar (versão web)
 
 ### Opção 1 — XAMPP / WAMP / Laragon
 

@@ -12,8 +12,10 @@ if (can('ver_todos')) {
                                SUM(status = 'ativo' AND prazo_devolucao = CURDATE()) AS vencem_hoje,
                                SUM(status = 'solicitado') AS solicitados
                         FROM emprestimos")->fetch();
-    $taxa = $pdo->query("SELECT COUNT(*) AS total, SUM(DATE(data_devolucao) <= prazo_devolucao) AS no_prazo
-                         FROM emprestimos WHERE status = 'devolvido' AND data_devolucao >= NOW() - INTERVAL 30 DAY")->fetch();
+    $st = $pdo->prepare("SELECT COUNT(*) AS total, SUM(DATE(data_devolucao) <= prazo_devolucao) AS no_prazo
+                         FROM emprestimos WHERE status = 'devolvido' AND data_devolucao >= ?");
+    $st->execute([date('Y-m-d H:i:s', strtotime('-30 days'))]);
+    $taxa = $st->fetch();
     $taxaPct = $taxa['total'] > 0 ? round($taxa['no_prazo'] / $taxa['total'] * 100) : null;
 
     $atrasados = $pdo->query(
@@ -33,8 +35,8 @@ if (can('ver_todos')) {
     )->fetchAll();
     $baixos = $pdo->query(
         'SELECT id, nome, codigo, quantidade_total, quantidade_disponivel FROM materiais
-         WHERE ativo = 1 AND quantidade_total > 0 AND quantidade_disponivel <= GREATEST(1, FLOOR(quantidade_total * 0.25))
-         ORDER BY quantidade_disponivel / quantidade_total, nome LIMIT 6'
+         WHERE ativo = 1 AND quantidade_total > 0 AND (quantidade_disponivel <= 1 OR quantidade_disponivel * 4 <= quantidade_total)
+         ORDER BY quantidade_disponivel * 1.0 / quantidade_total, nome LIMIT 6'
     )->fetchAll();
 
     $acoesTopo = can('operar_emprestimos')

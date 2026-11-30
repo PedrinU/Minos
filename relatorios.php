@@ -41,7 +41,7 @@ $st = $pdo->prepare(
             COALESCE(SUM(DATE(data_devolucao) <= prazo_devolucao), 0) AS no_prazo,
             COALESCE(SUM(qtd_extraviada), 0) AS extraviadas,
             COALESCE(SUM(quantidade), 0) AS unidades,
-            AVG(TIMESTAMPDIFF(HOUR, data_retirada, data_devolucao)) / 24 AS media_dias
+            AVG(" . sql_horas('data_retirada', 'data_devolucao') . ") / 24 AS media_dias
      FROM emprestimos WHERE status = 'devolvido' AND data_devolucao BETWEEN ? AND ?"
 );
 $st->execute([$ini, $fim]);
@@ -50,14 +50,14 @@ $taxaPrazo = $dev['total'] > 0 ? $dev['no_prazo'] / $dev['total'] * 100 : null;
 $taxaPerda = $dev['unidades'] > 0 ? $dev['extraviadas'] / $dev['unidades'] * 100 : null;
 
 $st = $pdo->prepare(
-    "SELECT AVG(TIMESTAMPDIFF(MINUTE, data_solicitacao, data_retirada)) FROM emprestimos
+    "SELECT AVG(" . sql_minutos('data_solicitacao', 'data_retirada') . ") FROM emprestimos
      WHERE via_solicitacao = 1 AND data_retirada IS NOT NULL AND data_retirada BETWEEN ? AND ?"
 );
 $st->execute([$ini, $fim]);
 $tempoAtendimento = $st->fetchColumn();
 
 $atrasoAtual = $pdo->query(
-    "SELECT COUNT(*) AS qtd, COALESCE(SUM(quantidade),0) AS unidades, COALESCE(AVG(DATEDIFF(CURDATE(), prazo_devolucao)),0) AS media
+    "SELECT COUNT(*) AS qtd, COALESCE(SUM(quantidade),0) AS unidades, COALESCE(AVG(" . sql_dias('prazo_devolucao', 'CURDATE()') . "),0) AS media
      FROM emprestimos WHERE status = 'ativo' AND prazo_devolucao < CURDATE()"
 )->fetch();
 

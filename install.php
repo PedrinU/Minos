@@ -29,12 +29,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$erros) {
         try {
-            $srv = db_servidor();
-            $nomeBanco = str_replace('`', '', (string) config('db_name'));
-            $srv->exec("CREATE DATABASE IF NOT EXISTS `$nomeBanco` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+            if (db_driver() === 'mysql') {
+                $srv = db_servidor();
+                $nomeBanco = str_replace('`', '', (string) config('db_name'));
+                $srv->exec("CREATE DATABASE IF NOT EXISTS `$nomeBanco` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+            }
 
             $pdo = db();
-            $sql = file_get_contents(__DIR__ . '/database/schema.sql');
+            $arquivo = db_driver() === 'sqlite' ? 'schema.sqlite.sql' : 'schema.sql';
+            $sql = file_get_contents(__DIR__ . '/database/' . $arquivo);
             $sql = preg_replace('/^--.*$/m', '', $sql);
             foreach (array_filter(array_map('trim', explode(';', $sql))) as $stmt) {
                 $pdo->exec($stmt);
@@ -105,8 +108,8 @@ function carregar_demo(PDO $pdo, int $adminId): void
         $stM->execute([$c, $n, $d, $cat, $loc, $q, $q]);
         $mid[$c] = (int) $pdo->lastInsertId();
         $pdo->prepare("INSERT INTO movimentacoes (material_id, usuario_id, tipo, quantidade, descricao, criado_em)
-                       VALUES (?, ?, 'cadastro', ?, ?, NOW() - INTERVAL 40 DAY)")
-            ->execute([$mid[$c], $adminId, $q, "Cadastro inicial de $n"]);
+                       VALUES (?, ?, 'cadastro', ?, ?, ?)")
+            ->execute([$mid[$c], $adminId, $q, "Cadastro inicial de $n", date('Y-m-d H:i:s', strtotime('-40 days'))]);
     }
 
     // [material, usuário, qtd, status, dias atrás retirada, prazo (dias a partir da retirada), dias atrás devolução, extraviada, via solicitação]
@@ -125,7 +128,7 @@ function carregar_demo(PDO $pdo, int $adminId): void
     $stE = $pdo->prepare(
         "INSERT INTO emprestimos (material_id, usuario_id, registrado_por, quantidade, status, via_solicitacao,
              data_solicitacao, data_retirada, prazo_devolucao, data_devolucao, qtd_extraviada, observacao)
-         VALUES (?, ?, ?, ?, ?, ?, NOW() - INTERVAL ? HOUR, NOW() - INTERVAL ? HOUR, CURDATE() - INTERVAL ? DAY, ?, ?, ?)"
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     );
     $stMov = $pdo->prepare(
         'INSERT INTO movimentacoes (material_id, emprestimo_id, usuario_id, tipo, quantidade, descricao, criado_em)
@@ -137,7 +140,11 @@ function carregar_demo(PDO $pdo, int $adminId): void
         $horasSol = $horasRet + ($via ? 3 : 0);
         $prazoAtras = $diasRet - $prazo; // prazo = retirada + $prazo dias
         $dataDev = $diasDev !== null ? date('Y-m-d H:i:s', strtotime("-$diasDev days")) : null;
-        $stE->execute([$mid[$cod], $u, $estoque, $q, $status, $via, $horasSol, $horasRet, $prazoAtras, $dataDev, $extr, null]);
+        $stE->execute([$mid[$cod], $u, $estoque, $q, $status, $via,
+            date('Y-m-d H:i:s', strtotime("-$horasSol hours")),
+            date('Y-m-d H:i:s', strtotime("-$horasRet hours")),
+            date('Y-m-d', strtotime((-$prazoAtras) . ' days')),
+            $dataDev, $extr, null]);
         $eid = (int) $pdo->lastInsertId();
         $dataRet = date('Y-m-d H:i:s', strtotime("-$horasRet hours"));
         $stMov->execute([$mid[$cod], $eid, $estoque, 'retirada', -$q, "Retirada de $q unidade(s)", $dataRet]);
@@ -157,8 +164,8 @@ function carregar_demo(PDO $pdo, int $adminId): void
     // Solicitação pendente
     $pdo->prepare(
         "INSERT INTO emprestimos (material_id, usuario_id, quantidade, status, via_solicitacao, prazo_devolucao, observacao)
-         VALUES (?, ?, 1, 'solicitado', 1, CURDATE() + INTERVAL 5 DAY, 'Preciso para a apresentação de sexta.')"
-    )->execute([$mid['ELE-002'], $fernanda]);
+         VALUES (?, ?, 1, 'solicitado', 1, ?, 'Preciso para a apresentação de sexta.')"
+    )->execute([$mid['ELE-002'], $fernanda, date('Y-m-d', strtotime('+5 days'))]);
     $stMov->execute([$mid['ELE-002'], (int) $pdo->lastInsertId(), $fernanda, 'solicitacao', 0, 'Solicitação de 1 unidade(s)', date('Y-m-d H:i:s')]);
 }
 ?>
@@ -175,8 +182,12 @@ function carregar_demo(PDO $pdo, int $adminId): void
 <div class="auth">
     <form class="auth-card wide" method="post">
         <div class="auth-logo"><img src="assets/img/logo.svg" width="48" height="48" alt=""><span>Minos</span></div>
+        <?php if (db_driver() === 'sqlite'): ?>
+        <p class="lead">Bem-vindo! Vamos preparar o banco de dados local e criar o primeiro administrador.</p>
+        <?php else: ?>
         <p class="lead">Instalação inicial: vamos criar o banco de dados <strong><?= e(config('db_name')) ?></strong>
             em <strong><?= e(config('db_host')) ?></strong> e o primeiro administrador.</p>
+        <?php endif; ?>
         <?php foreach ($erros as $er): ?><div class="alert alert-error"><?= e($er) ?></div><?php endforeach; ?>
         <?= csrf_field() ?>
         <div class="field"><label for="nome">Nome do administrador</label>

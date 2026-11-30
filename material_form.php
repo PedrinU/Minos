@@ -63,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             if ($id) {
                 // relê o estoque com trava para não sobrescrever retiradas/devoluções concorrentes
-                $lk = $pdo->prepare('SELECT quantidade_total, quantidade_disponivel FROM materiais WHERE id = ? FOR UPDATE');
+                $lk = $pdo->prepare('SELECT quantidade_total, quantidade_disponivel FROM materiais WHERE id = ?' . sql_lock());
                 $lk->execute([$id]);
                 $travado = $lk->fetch();
                 $material['quantidade_total'] = $travado['quantidade_total'];
@@ -71,7 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($qtdTotal < $emprestado) {
                     throw new RuntimeException("A quantidade total não pode ser menor que as $emprestado unidade(s) emprestada(s) no momento.");
                 }
-                $pdo->prepare('UPDATE materiais SET codigo = ?, nome = ?, descricao = ?, categoria = ?, localizacao = ? WHERE id = ?')
+                $pdo->prepare('UPDATE materiais SET codigo = ?, nome = ?, descricao = ?, categoria = ?, localizacao = ?, atualizado_em = NOW() WHERE id = ?')
                     ->execute([$novo['codigo'], $novo['nome'], $novo['descricao'] ?: null, $novo['categoria'] ?: null, $novo['localizacao'] ?: null, $id]);
                 $diff = $qtdTotal - (int) $material['quantidade_total'];
                 if ($diff !== 0) {
