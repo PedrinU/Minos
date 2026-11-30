@@ -79,19 +79,22 @@ EMP_ID="${LOCATION##*id=}"
 abrir "emprestimo_ver.php?id=$EMP_ID"
 # não pode reduzir abaixo do emprestado
 t=$(token "material_form.php?id=$MAT_ID")
-if curl -s -b "$JAR" -c "$JAR" -X POST "$BASE/material_form.php?id=$MAT_ID" --data-urlencode "_csrf=$t" \
-     -d codigo=TST-001 -d nome=X -d quantidade_total=1 | grep -q 'não pode ser menor'; then echo "ok   bloqueio de ajuste abaixo do emprestado"
+RESP=$(curl -s -b "$JAR" -c "$JAR" -X POST "$BASE/material_form.php?id=$MAT_ID" --data-urlencode "_csrf=$t" \
+     -d codigo=TST-001 -d nome=X -d quantidade_total=1)
+if grep -q 'não pode ser menor' <<<"$RESP"; then echo "ok   bloqueio de ajuste abaixo do emprestado"
 else falha "ajuste abaixo do emprestado não foi bloqueado"; fi
 enviar "emprestimo_ver.php?id=$EMP_ID" -d acao=prorrogar -d novo_prazo="$(date -d '+9 days' +%F)"
 enviar "emprestimo_ver.php?id=$EMP_ID" -d acao=devolver -d qtd_extraviada=1 -d obs_devolucao="uma quebrou"
 abrir "emprestimo_ver.php?id=$EMP_ID"
-if curl -s -b "$JAR" "$BASE/material_ver.php?id=$MAT_ID" | tr -d '\n' | grep -Eq 'Disponível agora</span><strong>4</strong>'; then
+RESP=$(curl -s -b "$JAR" "$BASE/material_ver.php?id=$MAT_ID" | tr -d '\n')
+if grep -Eq 'Disponível agora</span><strong>4</strong>' <<<"$RESP"; then
   echo "ok   estoque após devolução com extravio = 4"
 else falha "estoque após devolução incorreto"; fi
 # tentar emprestar mais do que existe
 t=$(token emprestimo_form.php)
-if curl -s -b "$JAR" -c "$JAR" -X POST "$BASE/emprestimo_form.php" --data-urlencode "_csrf=$t" \
-     -d material_id="$MAT_ID" -d usuario_id=1 -d quantidade=99 -d prazo="$PRAZO" | grep -q 'Quantidade indisponível'; then
+RESP=$(curl -s -b "$JAR" -c "$JAR" -X POST "$BASE/emprestimo_form.php" --data-urlencode "_csrf=$t" \
+     -d material_id="$MAT_ID" -d usuario_id=1 -d quantidade=99 -d prazo="$PRAZO")
+if grep -q 'Quantidade indisponível' <<<"$RESP"; then
   echo "ok   bloqueio de empréstimo acima do disponível"
 else falha "empréstimo acima do disponível não foi bloqueado"; fi
 enviar usuario_form.php -d nome="Novo Usuário" -d email=novo@minos.local -d perfil=funcionario -d setor=TI -d senha=abcdef
@@ -121,7 +124,8 @@ abrir material_form.php 403
 echo "== Login inválido"
 rm -f "$JAR"; JAR=$(mktemp)
 t=$(token login.php)
-if curl -s -b "$JAR" -c "$JAR" -X POST "$BASE/login.php" --data-urlencode "_csrf=$t" -d email=x@y.z -d senha=errada | grep -q 'incorretos'; then
+RESP=$(curl -s -b "$JAR" -c "$JAR" -X POST "$BASE/login.php" --data-urlencode "_csrf=$t" -d email=x@y.z -d senha=errada)
+if grep -q 'incorretos' <<<"$RESP"; then
   echo "ok   login inválido recusado"; else falha "login inválido não foi recusado"; fi
 
 echo
